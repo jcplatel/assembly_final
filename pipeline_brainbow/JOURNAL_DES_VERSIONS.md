@@ -6,6 +6,18 @@ analyse lancée avec. Pour revenir en arrière : reprendre le zip de la version
 voulue. Les versions avant le 11 nov. au soir n'avaient pas de numéro (zip
 toujours au même nom) ; elles sont résumées ici de mémoire du projet.
 
+## 2026.11.25a (25 nov.)
+- Figure des assemblées biaisées par animal avec les carrés (couleur à p < 0,05
+  avant correction), demandée par l'utilisateur :
+  `figures/figure_biaisees_par_animal_p.m` (17 nov.) n'était lancée qu'à la main ;
+  elle est maintenant faite par l'étape 4 pour chaque variante
+  (`agregation_stats_clonales3.m`) et par `redessiner_figures_etape4.m` (bouton
+  « Results figures »). Écrit `biased_assemblies_per_animal_p.png`.
+- Changements de la figure : p de chaque couleur en mid-p (avant : classique),
+  attendu recalculé avec la même règle ; ronds pleins = assemblées biaisées du
+  test principal (q < 0,10), comme dans l'autre figure (avant : FDR sur toutes
+  les paires assemblée x couleur). Aucun résultat de l'étape 4 ne change.
+
 ## 2026.11.23d (23 nov.)
 - Images rejetées à la main (`1_fonctionnel/preprocessing_7.m`), demandé par
   l'utilisateur (« retirer la minute touchée ») : fichier facultatif

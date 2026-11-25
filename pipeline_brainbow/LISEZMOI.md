@@ -288,9 +288,12 @@ L'étape 4 (`4_agregation/controles_champ.m`) fait alors, sans les assemblées :
 
 Les lignes correspondantes sont ajoutées à `resume_resultats.txt`. Le bouton
 « Results figures » de l'interface montre ces figures (« field controls ») et
-`biased_assemblies_per_animal.png` (une par variante). Les figures se
+`biased_assemblies_per_animal.png` (une par variante), et
+`biased_assemblies_per_animal_p.png` (mêmes ronds, plus un carré par couleur à
+p < 0,05 en mid-p avant correction seulement ; 25 nov.). Les figures se
 redessinent sans calcul : `figures_controles_champ(dossier)`,
-`figure_biaisees_par_animal(dossier_variante)`.
+`figure_biaisees_par_animal(dossier_variante)`,
+`figure_biaisees_par_animal_p(dossier_variante)`.
 
 **Compacité des assemblées (5 nov., sans couleur).** `4_agregation/compacite_assemblees.m`
 (appelé une fois par l'étape 4) : pour chaque assemblée, l'étape 3 calcule

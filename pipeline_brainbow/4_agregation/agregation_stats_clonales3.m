@@ -587,6 +587,13 @@ try
 catch err
     warning('figure_biaisees_par_animal non exécutée : %s', err.message);
 end
+% Idem, plus les couleurs enrichies avant correction seulement, en carrés
+% (biased_assemblies_per_animal_p.png ; 25 nov.)
+try
+    figure_biaisees_par_animal_p(dossier_racine, fdr_seuil_figure, alpha, nom_variante);
+catch err
+    warning('figure_biaisees_par_animal_p non exécutée : %s', err.message);
+end
 % Figures pour l'article : tailles par animal, quantification du biais (PNG + PDF)
 try
     figures_article(dossier_racine, fdr_seuil_figure, alpha, nom_variante);

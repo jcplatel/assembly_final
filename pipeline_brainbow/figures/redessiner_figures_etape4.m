@@ -25,6 +25,7 @@ end
 figures_biais_clonal
 figure_assemblees_par_session(dossier_racine, config.agreg.fdr_seuil_figure, alpha, nom_variante);
 figure_biaisees_par_animal(dossier_racine, config.agreg.fdr_seuil_figure, alpha, nom_variante);
+figure_biaisees_par_animal_p(dossier_racine, config.agreg.fdr_seuil_figure, alpha, nom_variante);
 figures_article(dossier_racine, config.agreg.fdr_seuil_figure, alpha, nom_variante);
 % contrôles du champ (communs à toutes les variantes)
 dossier_ctrl = fullfile(fileparts(dossier_racine), 'controles_champ');
