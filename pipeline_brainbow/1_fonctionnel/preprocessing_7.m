@@ -83,6 +83,19 @@ if isfile(f_rejet)
     fprintf('Images rejetées à la main (%s) : %d\n', f_rejet, n_rejet_manuel);
 end
 
+% 1 déc. 2026 (demandé par l'utilisateur) : opts.remplissage_badframes
+% (facultatif) = 'lineaire_bruit' : les bad frames (et images rejetées à la
+% main) sont remplies par une rampe ancrée sur la médiane des bords + bruit
+% blanc au niveau local (remplir_badframes), au lieu d'une rampe sans bruit
+% entre deux trames. Champ absent ou 'lineaire' = comme avant.
+remplissage = 'lineaire';
+if isfield(opts, 'remplissage_badframes') && ~isempty(opts.remplissage_badframes)
+    remplissage = opts.remplissage_badframes;
+end
+if ~strcmp(remplissage, 'lineaire') && any(bad_frames)
+    Tr1b = single(remplir_badframes(double(F), bad_frames, remplissage, sampling_rate, graine));
+end
+
 %% correction de la fuite de couleur (optionnelle)
 % Elle doit corriger la fluorescence à partir des CANAUX de couleur, jamais
 % à partir des classes colorcell (sinon la couleur influencerait la détection).
