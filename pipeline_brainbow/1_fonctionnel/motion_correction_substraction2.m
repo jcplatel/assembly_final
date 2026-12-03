@@ -39,11 +39,10 @@ end
 bad_frames = [];
 Nz = size(Tr1b, 2);
 
-fallPath = strcat(path, 'Fall.mat');
-if ~isfile(fallPath)
+if ~suite2p_dispo(path)        % ni Fall.mat ni .npy suite2p
     return
 end
-S = load(fallPath, 'ops');
+S = lire_suite2p(path, {'ops'});   % Fall.mat, sinon ops.npy (26 nov.)
 if ~isfield(S, 'ops') || ~isfield(S.ops, 'corrXY')
     return
 end

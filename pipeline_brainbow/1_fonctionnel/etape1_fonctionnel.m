@@ -33,12 +33,31 @@ if refaire_pre
     path          = avec_separateur(session.dossier_suite2p);   % Fall.mat, calcium.tif, ...
     namefull      = namefullold;
 
+    % 29 nov. : config.cache_session = true -> badframes.mat et caches CASCADE
+    % dans <dossier de la session>\cache (côté résultats) au lieu du dossier
+    % suite2p (données brutes). Hors de opts_utilisees : ne change pas le test
+    % « prétraitement à jour ».
+    opts_appel = opts;
+    if isfield(config, 'cache_session') && config.cache_session
+        opts_appel.dossier_cache = fullfile(session.dossier, 'cache');
+    end
+    % 1er déc. : config.pre.roi_exclues = texte 'session:i,j;session:k'
+    % (ROI retirées à la main, ex. '444119_220923_plane0_sans_indice:277')
+    % -> indices de cette session pour preprocessing_7
+    if isfield(opts, 'roi_exclues') && ~isempty(opts.roi_exclues)
+        for e = strsplit(opts.roi_exclues, ';')
+            p = strsplit(strtrim(e{1}), ':');
+            if numel(p) == 2 && strcmp(strtrim(p{1}), session.nom)
+                opts_appel.roi_exclues_session = unique([lire_indices(opts_appel), str2num(p{2})]); %#ok<ST2NM>
+            end
+        end
+    end
     % P contient les sorties sous leurs noms habituels : P.Tr1b, P.Race, ...
     P = struct();
     [P.Tr1b, P.speedsm, P.Raster, P.SumAct, P.MAct, P.Race, P.RasterRace, P.WinRest, P.WinActive, ...
         P.TRace, P.Fzero, P.DFF0, P.th_detection, P.bad_frames, P.max_cells_allowed, ...
         P.n_transients_total, P.Acttmp2, P.PromALL, P.WidthALL, P.opts, P.diagnostic] = ...
-        preprocessing_7(F, opts, speed, path, sampling_rate, namefull, session.graine);
+        preprocessing_7(F, opts_appel, speed, path, sampling_rate, namefull, session.graine);
 
     if isfield(data_recording, 'position') && ~isempty(data_recording.position)
         P.position = data_recording.position;
@@ -128,4 +147,9 @@ noms = fieldnames(A);
 for k = 1:numel(noms)
     V.(noms{k}) = A.(noms{k});
 end
+end
+
+function v = lire_indices(o)
+% indices déjà notés pour cette session (plusieurs entrées possibles)
+if isfield(o, 'roi_exclues_session'), v = o.roi_exclues_session(:)'; else, v = zeros(1, 0); end
 end

@@ -12,7 +12,11 @@ function [R,G,B,Ca,Coomasqx,Coomasqy,Coox,Cooy,outline_gcampx,outline_gcampy,ext
 % 18 nov. : masques_corriges.mat s'il existe (charger_masques), sinon Fall.mat.
 % L'anneau de fond (sortie extra) exclut toujours les masques d'origine.
 [stat, iscell] = charger_masques(path);
-stat_origine = load(fullfile(path, 'Fall.mat'), 'stat'); stat_origine = stat_origine.stat;
+if isfile(fullfile(path, 'masques_corriges.mat'))   % 30 nov. : sinon = stat (déjà lu, Fall.mat ou .npy)
+    stat_origine = lire_suite2p(path, {'stat'}); stat_origine = stat_origine.stat;
+else
+    stat_origine = stat;
+end
 
 % Élément structurant principal pour l'érosion
 se_erode  = strel('disk', 1);
@@ -59,11 +63,16 @@ for n = 1:length(stat)
     if iscell(n,1) == 1
         m = m + 1;
 
-        outline_gcampx{m} = double(stat{1,n}.xext) + 1;
-        outline_gcampy{m} = double(stat{1,n}.yext) + 1;
+        % 26 nov. : suite2p 1.x n'a plus xext / yext / neuropil_mask
+        if isfield(stat{1,n}, 'xext')
+            outline_gcampx{m} = double(stat{1,n}.xext) + 1;
+            outline_gcampy{m} = double(stat{1,n}.yext) + 1;
+        else
+            [outline_gcampx{m}, outline_gcampy{m}] = contour_masque(double(stat{1,n}.xpix) + 1, double(stat{1,n}.ypix) + 1);
+        end
         Coox{m} = double(stat{1,n}.xpix) + 1;
         Cooy{m} = double(stat{1,n}.ypix) + 1;
-        neuropil{m} = stat{1,n}.neuropil_mask;
+        if isfield(stat{1,n}, 'neuropil_mask'), neuropil{m} = stat{1,n}.neuropil_mask; end
 
         xpix = double(stat{1,n}.xpix) + 1;
         ypix = double(stat{1,n}.ypix) + 1;
@@ -126,4 +135,15 @@ if faire_extra
     extra.G_local = max(0, G - extra.G_fond);
     extra.B_local = max(0, B - extra.B_fond);
 end
+end
+
+function [x, y] = contour_masque(xp, yp)
+% contour extérieur d'un masque (pixels xp, yp, à partir de 1), comme xext / yext
+x0 = min(xp) - 1; y0 = min(yp) - 1;
+bw = false(max(yp) - y0 + 1, max(xp) - x0 + 1);
+bw(sub2ind(size(bw), yp - y0, xp - x0)) = true;
+b = bwboundaries(bw, 'noholes');
+if isempty(b), x = xp; y = yp; return, end
+[~, g] = max(cellfun(@(c) size(c, 1), b));
+x = b{g}(:, 2) + x0; y = b{g}(:, 1) + y0;
 end

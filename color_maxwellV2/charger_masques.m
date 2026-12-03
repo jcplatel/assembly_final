@@ -7,13 +7,14 @@ function [stat, est_cellule, corriges] = charger_masques(dossier)
 %  masques corrigés sont utilisés.
 %  =========================================================================
 d = regexprep(char(dossier), '[\\/]+$', '');
-F = load(fullfile(d, 'Fall.mat'), 'iscell');
-est_cellule = F.iscell;
+% 30 nov. : lire_suite2p (Fall.mat s'il existe, sinon .npy suite2p)
 fc = fullfile(d, 'masques_corriges.mat');
 corriges = isfile(fc);
 if corriges
+    F = lire_suite2p(d, {'iscell'});
     M = load(fc, 'stat'); stat = M.stat;
 else
-    M = load(fullfile(d, 'Fall.mat'), 'stat'); stat = M.stat;
+    F = lire_suite2p(d, {'stat', 'iscell'}); stat = F.stat;
 end
+est_cellule = F.iscell;
 end

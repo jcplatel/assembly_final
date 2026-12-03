@@ -15,7 +15,7 @@ function [rejet, info] = masques_trop_gros(dossier, facteur, allongement_max)
 if nargin < 2 || isempty(facteur), facteur = 2.5; end
 if nargin < 3 || isempty(allongement_max), allongement_max = 2.5; end
 d = regexprep(char(dossier), '[\\/]+$', '');
-F = load(fullfile(d, 'Fall.mat'), 'ops');
+F = lire_suite2p(d, {'ops'});              % 30 nov. : Fall.mat ou .npy
 [F.stat, F.iscell] = charger_masques(d);   % 18 nov. : masques corrigés s'ils existent
 sz = [F.ops.Ly F.ops.Lx];
 roi = find(F.iscell(:, 1) == 1);

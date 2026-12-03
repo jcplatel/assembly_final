@@ -43,7 +43,7 @@ end
 
 function M = masque_toutes_roi(d, taille)
 % pixels de toutes les ROI de suite2p (cellules ou non), élargis de 2 pixels
-F = load([d 'Fall.mat'], 'stat');
+F = lire_suite2p(d, {'stat'});              % 30 nov. : Fall.mat ou .npy
 M = false(taille);
 for n = 1:numel(F.stat)
     if iscell(F.stat), st = F.stat{n}; else, st = F.stat(n); end

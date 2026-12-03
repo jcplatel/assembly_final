@@ -290,6 +290,17 @@ for s = 1:nSess
     if ~strcmp(statut_choix, 'ok')
         fprintf('SESSION %s : %s\n', sess.OriginalName, statut_choix);
     end
+    % 28 nov. (demandé par l'utilisateur) : matrice de réponse croisée des
+    % assemblées du K retenu ; config.choixK.matrice_reponse = false pour la sauter
+    if ~(isfield(config, 'choixK') && isfield(config.choixK, 'matrice_reponse') && ~config.choixK.matrice_reponse) ...
+            && ~isnan(best_K)
+        try
+            matrice_reponse_croisee(sessions.dossier{s}, sessions.dossier_source{s}, sessions.nom{s}, ...
+                fullfile(dossier_mere, 'matrice_reponse'));
+        catch e
+            fprintf('SESSION %s : matrice de réponse non calculée (%s)\n', sessions.nom{s}, e.message);
+        end
+    end
 end
 fprintf('--------------------------------------------------\n');
 

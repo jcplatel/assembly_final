@@ -38,12 +38,21 @@ SG_window         = opts.SG_window;                % default 7
 motion_correction = opts.motion_correction;        % false
 colorsubstraction = opts.colorsubstraction;        % false
 
+% 28 nov. (demandé par l'utilisateur) : opts.dossier_cache (facultatif) =
+% dossier où écrire badframes.mat et les caches CASCADE, à la place du
+% dossier suite2p (données brutes, lecture seule). Champ absent = comme avant.
+dossier_cache = path;
+if isfield(opts, 'dossier_cache') && ~isempty(opts.dossier_cache)
+    dossier_cache = [regexprep(opts.dossier_cache, '[\\/]+$', '') filesep];
+    if ~isfolder(dossier_cache), mkdir(dossier_cache); end
+end
+
 %% import Fluo
 Tr1b = single(F);
 [NCell, Nz] = size(Tr1b);
 
 %% correct for motion artifact
-if motion_correction && ~isfile(strcat(path, 'Fall.mat'))
+if motion_correction && ~suite2p_dispo(path)   % Fall.mat ou .npy suite2p (26 nov.)
     warning(['Fall.mat introuvable dans %s : pas de correction de mouvement. ' ...
         'Vérifier dossier_suite2p dans la table (l''étape 3 en aura besoin aussi).'], path);
     motion_correction = false;
@@ -64,7 +73,7 @@ if motion_correction
         fusion_bf = round(opts.badframes_fusion_s * sampling_rate);
     end
     [Tr1b, bad_frames] = motion_correction_substraction2(Tr1b, path, speed, regle_bf, k_bf, fusion_bf);
-    save(strcat(path, 'badframes.mat'), "bad_frames")
+    save(strcat(dossier_cache, 'badframes.mat'), "bad_frames")
 else
     bad_frames = false(1, Nz);
 end
@@ -110,6 +119,19 @@ if ~strcmp(remplissage, 'lineaire') && any(bad_frames)
     Tr1b = single(remplir_badframes(double(F), bad_frames, remplissage, sampling_rate, graine));
 end
 
+%% neuropile (28 nov., demandé par l'utilisateur ; facultatif)
+% opts.neuropile_r = r : F - r (Fneu - Fneu0), Fneu0 = ligne de base glissante
+% du neuropile. Seules les fluctuations du neuropile sont retirées : F0 et le
+% bruit ne changent presque pas (Redman et al. 2022). Champ absent = F brut.
+if isfield(opts, 'neuropile_r') && ~isempty(opts.neuropile_r) && opts.neuropile_r > 0
+    Fneu = neuropile_suite2p(path, F);
+    Fneu = remplir_badframes(Fneu, bad_frames, remplissage, sampling_rate, graine + 1);
+    [~, Fneu0] = baseline_calculation_glissante2(Fneu, bad_frames, sampling_rate);
+    Tr1b = single(double(Tr1b) - opts.neuropile_r * (Fneu - Fneu0));
+    fprintf('Neuropile retiré : F - %.2f (Fneu - Fneu0)\n', opts.neuropile_r);
+    clear Fneu Fneu0
+end
+
 %% correction de la fuite de couleur (optionnelle)
 % Elle doit corriger la fluorescence à partir des CANAUX de couleur, jamais
 % à partir des classes colorcell (sinon la couleur influencerait la détection).
@@ -127,12 +149,11 @@ else
 end
 speedsm = smoothdata(speed, 'gaussian', 50);
 
-%% baseline calculation
-[DFF0, Fzero] = baseline_calculation_glissante2(Tr1b, bad_frames, sampling_rate);
-
-%% filtering
-Tr1b = sgolayfilt(DFF0', 3, SG_window)';
-% Le filtre étale un artefact sur (SG_window-1)/2 trames de chaque côté
+%% bad frames élargies, puis fenêtres de repos et de course
+% 1er déc. 2026 : calculées AVANT la ligne de base (elles ne dépendent que
+% des bad frames et de la vitesse), car la ligne de base 'repos_iteratif'
+% en a besoin. Résultats identiques pour l'ancienne ligne de base.
+% Le filtre SG étale un artefact sur (SG_window-1)/2 trames de chaque côté
 demi_fenetre = (SG_window - 1) / 2;
 bad_frames_etendues = logical(movmax(double(bad_frames), [demi_fenetre demi_fenetre]));
 if ancien      % ancien prétraitement : bad frames ni élargies, ni retirées du repos
@@ -153,18 +174,48 @@ taille_minimum = floor(sampling_rate * 3);
 WinRest_bin = bwareaopen(WinRest_bin, taille_minimum);
 WinRest = find(WinRest_bin);
 
+%% baseline calculation
+% 1er déc. 2026 (demandé par l'utilisateur) : opts.ligne_de_base
+% (facultatif) = 'repos_iteratif' : F0 estimée sur les images de repos
+% seulement (WinRest), fenêtre de 60 s, médiane écrêtée à ±3σ (pics et
+% creux d'artefact exclus), interpolée pendant la course
+% (baseline_repos_iteratif, « F0 v4 »). Champ absent ou 'glissante2' =
+% percentile 10 glissant sur toutes les images hors bad frames (comme avant).
+ligne_de_base = 'glissante2';
+if isfield(opts, 'ligne_de_base') && ~isempty(opts.ligne_de_base)
+    ligne_de_base = opts.ligne_de_base;
+end
+switch ligne_de_base
+    case 'glissante2'
+        [DFF0, Fzero] = baseline_calculation_glissante2(Tr1b, bad_frames, sampling_rate);
+    case 'repos_iteratif'
+        Fzero = baseline_repos_iteratif(double(Tr1b), WinRest_bin, sampling_rate);
+        DFF0 = (double(Tr1b) - Fzero) ./ Fzero;
+    otherwise
+        error('preprocessing_7:ligne_de_base', 'opts.ligne_de_base = ''%s'' inconnu.', ligne_de_base);
+end
+
+%% filtering
+Tr1b = sgolayfilt(DFF0', 3, SG_window)';
+
 %% DÉTECTION DES TRANSIENTS
 info_bouffees = [];
 if isfield(opts, 'detection') && strcmpi(opts.detection, 'cascade')
     % 18 nov. (demandé par l'utilisateur) : événements de la déconvolution
     % CASCADE (modèle GCaMP8), sur DFF0 non lissé
     [Raster, Acttmp2, th_detection, PromALL, WidthALL, info_bouffees] = ...
-        transient_detection_cascade(DFF0, WinRest, path, sampling_rate, opts);
+        transient_detection_cascade(DFF0, WinRest, dossier_cache, sampling_rate, opts);
 elseif isfield(opts, 'detection') && strcmpi(opts.detection, 'cascade_discrets')
     % 19 nov. (demandé par l'utilisateur) : potentiels d'action discrets de
     % CASCADE (infer_discrete_spikes) ; 1 par image avec au moins 1 PA, au repos
     [Raster, Acttmp2, th_detection, PromALL, WidthALL, info_bouffees] = ...
-        transient_detection_cascade_discrets(DFF0, WinRest, path, sampling_rate, opts);
+        transient_detection_cascade_discrets(DFF0, WinRest, dossier_cache, sampling_rate, opts);
+elseif isfield(opts, 'detection') && strcmpi(opts.detection, 'cascade_calibre')
+    % 1er déc. (demandé par l'utilisateur) : PA discrets de CASCADE gardés
+    % dans les événements dont la masse dépasse un seuil calibré sur la trace
+    % inversée (cascade_discrets_calibres, « inférence V2 »)
+    [Raster, Acttmp2, th_detection, PromALL, WidthALL, info_bouffees] = ...
+        transient_detection_cascade_calibre(DFF0, WinRest, dossier_cache, sampling_rate, opts);
 elseif isfield(opts, 'detection') && ~strcmpi(opts.detection, 'standard')
     % 18 nov. (test demandé par l'utilisateur) : exclusion des bouffées
     % d'après le code d'Arnaud ; sans le champ opts.detection, rien ne change
@@ -224,6 +275,24 @@ if faire_tailles || faire_doublons
             doublons = detecter_doublons(Tr_d, WinRest, Coomasqx, Coomasqy, r_min);
             Raster(doublons.retirees, :) = 0;
         end
+    end
+end
+
+%% ROI RETIRÉES À LA MAIN (1er déc., demandé par l'utilisateur ; facultatif)
+% opts.roi_exclues_session = indices des ROI de CETTE session (rempli par
+% etape1_fonctionnel à partir de config.pre.roi_exclues) : raster mis à
+% zéro, comme pour les doublons. Ex. 444119 220923 p0 c277 (ROI sans signal).
+roi_exclues = zeros(1, 0);
+if isfield(opts, 'roi_exclues_session') && ~isempty(opts.roi_exclues_session)
+    roi_exclues = opts.roi_exclues_session(:)';
+    Raster(roi_exclues, :) = 0;
+    fprintf('ROI retirées à la main : %s\n', mat2str(roi_exclues));
+    % 3 déc. (demandé par l'utilisateur, cellules de bord qui sortent du
+    % champ) : opts.roi_exclues_nan = true met aussi leur activité en NaN
+    % (F, F0, ΔF/F), après la détection ; défaut false = comportement d'avant
+    if isfield(opts, 'roi_exclues_nan') && opts.roi_exclues_nan
+        Tr1b(roi_exclues, :) = NaN; Fzero(roi_exclues, :) = NaN; DFF0(roi_exclues, :) = NaN;
+        fprintf('  activité de ces ROI mise en NaN\n');
     end
 end
 
@@ -288,6 +357,8 @@ diagnostic.cellules_hyperactives_idx = cellules_hyperactives_idx;
 diagnostic.doublons                  = doublons;
 diagnostic.tailles_roi               = tailles;
 diagnostic.population                = population;
+diagnostic.roi_exclues_manuelles     = roi_exclues;   % 1er déc.
+diagnostic.ligne_de_base             = ligne_de_base; % 1er déc.
 diagnostic.n_bad_frames_etendues     = sum(bad_frames_etendues);
 diagnostic.n_images_rejetees_manuelles = n_rejet_manuel;   % 23 nov.
 diagnostic.duree_repos_s             = numel(WinRest) / sampling_rate;

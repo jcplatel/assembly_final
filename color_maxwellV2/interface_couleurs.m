@@ -59,132 +59,168 @@ historique = {};            % pour « Undo »
 nouvelle_session = false;   % vrai pendant l'ouverture d'une session : choisir le fichier par défaut
 
 % ---------------- fenêtre ----------------
+% 3 déc. 2026 (demande utilisateur) : fenêtre réorganisée pour agrandir l'image.
+% Gauche = sessions puis traitement ; centre = options et image seule (toute la hauteur) ;
+% droite = cellule sélectionnée (triangle, un seul texte, revue des cellules douteuses),
+% puis résumé de la session (texte + proportions). Polices agrandies.
 fig = uifigure('Name', 'Brainbow colours (color_maxwellV2)', 'Position', [40 40 1560 940]);
+fig.WindowState = 'maximized';
 G = uigridlayout(fig, [1 3]);
-G.ColumnWidth = {390, '1x', 300};      % 17 nov. : sessions 390 (300 avant), droite 300 (340 avant)
+G.ColumnWidth = {330, '1x', 370}; G.ColumnSpacing = 6; G.Padding = [6 6 6 6];
 
-% --- gauche : sessions
-GL = uigridlayout(G, [5 2]);
-GL.RowHeight = {24, 24, 24, '1x', 60};
-GL.ColumnWidth = {'1x', 80};
-uilabel(GL, 'Text', 'Sessions', 'FontWeight', 'bold');
+% --- gauche : sessions, puis étapes de traitement
+GL = uigridlayout(G, [19 4]);
+GL.RowHeight = [{22, 18, 24, '1x', 22}, repmat({24}, 1, 13), {28}];
+GL.ColumnWidth = {28, '1x', 60, 70}; GL.RowSpacing = 4; GL.Padding = [0 0 0 0];
+t0 = uilabel(GL, 'Text', 'Sessions', 'FontWeight', 'bold', 'FontSize', 13);
+t0.Layout.Row = 1; t0.Layout.Column = [1 3];
 b_table = uibutton(GL, 'Text', 'Table...', 'ButtonPushedFcn', @(~, ~) choisir_table());
+b_table.Layout.Row = 1; b_table.Layout.Column = 4;
 lbl_table = uilabel(GL, 'Text', '', 'FontSize', 9);
-lbl_table.Layout.Row = 2; lbl_table.Layout.Column = [1 2];
+lbl_table.Layout.Row = 2; lbl_table.Layout.Column = [1 4];
 ef_filtre = uieditfield(GL, 'text', 'Placeholder', 'filter (animal, date, plane...)', ...
     'ValueChangedFcn', @(~, ~) remplir_liste());
-ef_filtre.Layout.Row = 3; ef_filtre.Layout.Column = [1 2];
+ef_filtre.Layout.Row = 3; ef_filtre.Layout.Column = [1 4];
 lb_sessions = uilistbox(GL, 'Items', {}, 'FontName', 'Consolas', 'FontSize', 10, ...
-    'ValueChangedFcn', @(~, ~) ouvrir_session());
-lb_sessions.Layout.Row = 4; lb_sessions.Layout.Column = [1 2];
-lbl_leg = uilabel(GL, 'Text', ['Before |: file read by the pipeline ((t) = forced in the table). ' ...
-    'After |: files present. GT, new = Maxwellnew, old = Maxwell, V2 = MaxwellV2, Auto = MaxwellAuto.'], ...
-    'WordWrap', 'on', 'FontSize', 9);
-lbl_leg.Layout.Row = 5; lbl_leg.Layout.Column = [1 2];
-
-% --- centre : image
-GC = uigridlayout(G, [3 1]);
-GC.RowHeight = {56, '1x', 150};
-GO = uigridlayout(GC, [2 10]);
-GO.ColumnWidth = {90, 170, 95, 170, 70, 70, 70, 70, 60, '1x'};
-GO.RowHeight = {22, 22};
-GO.Padding = [0 0 0 0];
-uilabel(GO, 'Text', 'Colours of:');
-dd_affiche = uidropdown(GO, 'Items', {'(outlines only)'}, 'ValueChangedFcn', @(~, ~) changer_affichage());
-uilabel(GO, 'Text', 'Compare with:');
-dd_compare = uidropdown(GO, 'Items', {'(none)'}, 'ValueChangedFcn', @(~, ~) changer_affichage());
-cb_R = uicheckbox(GO, 'Text', 'Red', 'Value', true, 'ValueChangedFcn', @(~, ~) dessiner());
-cb_V = uicheckbox(GO, 'Text', 'Green', 'Value', true, 'ValueChangedFcn', @(~, ~) dessiner());
-cb_B = uicheckbox(GO, 'Text', 'Blue', 'Value', true, 'ValueChangedFcn', @(~, ~) dessiner());
-cb_Ca = uicheckbox(GO, 'Text', 'GCaMP', 'Value', false, 'ValueChangedFcn', @(~, ~) dessiner());
-uilabel(GO, 'Text', 'Gain');
-sp_gain = uispinner(GO, 'Value', 1, 'Limits', [0.2 8], 'Step', 0.2, 'ValueChangedFcn', @(~, ~) dessiner());
-uilabel(GO, 'Text', 'Image:');
-dd_image = uidropdown(GO, 'Items', {'composite file'}, 'ValueChangedFcn', @(~, ~) dessiner());
-uilabel(GO, 'Text', 'Show:');
-% 17 nov. : une seule couleur à la fois (comme l'interface de color_predictor_model)
-dd_masques = uidropdown(GO, 'Items', {'all cells', 'disagreements only', 'no masks', 'only R', 'only G', ...
-    'only B', 'only RG (yellow)', 'only RB (magenta)', 'only GB (cyan)', 'only white', 'only none'}, ...
-    'ValueChangedFcn', @(~, ~) dessiner());
-cb_num = uicheckbox(GO, 'Text', 'Numbers', 'Value', false, 'ValueChangedFcn', @(~, ~) dessiner());
-cb_num.Layout.Row = 2; cb_num.Layout.Column = 5;
-b_img = uibutton(GO, 'Text', 'Image file...', 'ButtonPushedFcn', @(~, ~) choisir_image());
-b_img.Layout.Row = 2; b_img.Layout.Column = [6 7];
-b_fig = uibutton(GO, 'Text', 'Triangle','ButtonPushedFcn', @(~, ~) montrer_figures(), ...
-    'Tooltip', 'Maxwell triangle and colour proportions vs reference, for the file in "Colours of"');
-b_fig.Layout.Row = 2; b_fig.Layout.Column = [8 10];
-% 17 nov. : image à gauche, petit triangle de Maxwell à droite (cellule cliquée mise en évidence)
-GI = uigridlayout(GC, [1 2]);
-GI.ColumnWidth = {'1x', 230}; GI.Padding = [0 0 0 0]; GI.ColumnSpacing = 4;
-ax = uiaxes(GI);
-GTri = uigridlayout(GI, [2 1]);
-GTri.RowHeight = {215, '1x'}; GTri.Padding = [0 0 0 0];
-axT = uiaxes(GTri);
-axT.XTick = []; axT.YTick = []; axT.XColor = 'none'; axT.YColor = 'none';
-disableDefaultInteractivity(axT);
-lbl_tri = uilabel(GTri, 'Text', '', 'WordWrap', 'on', 'FontSize', 9, 'VerticalAlignment', 'top');
-tri = struct('cle', '', 'D', [], 'source', '');     % coordonnées du triangle gardées en mémoire
-ax.XTick = []; ax.YTick = [];
-disableDefaultInteractivity(ax);
-fig.WindowScrollWheelFcn = @(~, e) molette(e);
-fig.WindowButtonMotionFcn = @(~, ~) rien();   % pour que ax.CurrentPoint suive la souris (molette)
-ta_comp = uitextarea(GC, 'Editable', 'off', 'FontName', 'Consolas', 'FontSize', 10);
-
-% --- droite : étapes et cellule
-GR = uigridlayout(G, [24 4]);
-GR.RowHeight = [{22}, repmat({24}, 1, 11), {22, 22, 24, 24, 24, 24, 22, 22, 24, 24, '1x', 22}];
-GR.ColumnWidth = {28, '1x', 60, 60};
-t1 = uilabel(GR, 'Text', 'Processing (color_maxwellV2)', 'FontWeight', 'bold');
-t1.Layout.Column = [1 4];
+    'ValueChangedFcn', @(~, ~) ouvrir_session(), 'Tooltip', ['Before |: file read by the pipeline ' ...
+    '((t) = forced in the table). After |: files present. GT, new = Maxwellnew, old = Maxwell, ' ...
+    'V2 = MaxwellV2, Auto = MaxwellAuto.']);
+lb_sessions.Layout.Row = 4; lb_sessions.Layout.Column = [1 4];
+t1 = uilabel(GL, 'Text', 'Processing (color_maxwellV2)', 'FontWeight', 'bold', 'FontSize', 13);
+t1.Layout.Row = 5; t1.Layout.Column = [1 4];
 noms_etapes = {'1. Read and normalise images', '2. Align (multimodal)', '3. Extract ROI values', ...
     '4. Low-intensity threshold', '5. Bleed-through correction', '6. Threshold after correction', ...
     '7. Classify (Maxwell)', '8. Maxwell triangle', '9. Manual correction (your tool)', ...
     '10. Save colorcell_MaxwellAuto'};
 lbl_ok = gobjects(1, 10); b_etape = gobjects(1, 10);
 for k = 1:10
-    lbl_ok(k) = uilabel(GR, 'Text', '', 'FontColor', [0 0.55 0], 'FontWeight', 'bold');
-    lbl_ok(k).Layout.Row = 1 + k; lbl_ok(k).Layout.Column = 1;
-    b_etape(k) = uibutton(GR, 'Text', noms_etapes{k}, 'HorizontalAlignment', 'left', ...
+    lbl_ok(k) = uilabel(GL, 'Text', '', 'FontColor', [0 0.55 0], 'FontWeight', 'bold');
+    lbl_ok(k).Layout.Row = 5 + k; lbl_ok(k).Layout.Column = 1;
+    b_etape(k) = uibutton(GL, 'Text', noms_etapes{k}, 'HorizontalAlignment', 'left', ...
         'ButtonPushedFcn', @(~, ~) lancer_etape(k));
-    b_etape(k).Layout.Row = 1 + k; b_etape(k).Layout.Column = [2 4];
+    b_etape(k).Layout.Row = 5 + k; b_etape(k).Layout.Column = [2 4];
 end
-b_123 = uibutton(GR, 'Text', 'Run 1 to 3', 'ButtonPushedFcn', @(~, ~) lancer_1_3());
-b_123.Layout.Row = 12; b_123.Layout.Column = [2 3];
-l_ep = uilabel(GR, 'Text', 'margin (step 7)');
-l_ep.Layout.Row = 13; l_ep.Layout.Column = [1 2];
-ef_ep = uieditfield(GR, 'numeric', 'Value', 0, 'Limits', [0 0.5], 'Visible', 'off', ...
+b_123 = uibutton(GL, 'Text', 'Run 1 to 3', 'ButtonPushedFcn', @(~, ~) lancer_1_3());
+b_123.Layout.Row = 16; b_123.Layout.Column = [2 3];
+l_ep = uilabel(GL, 'Text', 'margin (step 7)');
+l_ep.Layout.Row = 17; l_ep.Layout.Column = [1 2];
+ef_ep = uieditfield(GL, 'numeric', 'Value', 0, 'Limits', [0 0.5], 'Visible', 'off', ...
     'Tooltip', 'ep: width of the uncertain band (not used since 17 Nov.)');
-ef_ep.Layout.Row = 13; ef_ep.Layout.Column = 3;
+ef_ep.Layout.Row = 17; ef_ep.Layout.Column = 3;
 % marge (17 nov., méthode MaxwellAuto) : noire si la couleur est à moins de cette distance d'une frontière
-ef_marge = uieditfield(GR, 'numeric', 'Value', 0.05, 'Limits', [0 0.5], ...
+ef_marge = uieditfield(GL, 'numeric', 'Value', 0.05, 'Limits', [0 0.5], ...
     'Tooltip', 'margin: cells closer than this to a border of the triangle become black (0 = keep all)');
-ef_marge.Layout.Row = 13; ef_marge.Layout.Column = 4;
-l_seuil = uilabel(GR, 'Text', 'steps 4, 6 start: max(R,G,B) < 0.20 / 0.15', 'FontSize', 9, ...
+ef_marge.Layout.Row = 17; ef_marge.Layout.Column = 4;
+l_seuil = uilabel(GL, 'Text', 'steps 4, 6: max(R,G,B) < 0.20 / 0.15', 'FontSize', 10, ...
     'Tooltip', 'cells proposed as black at the start of steps 4 and 6; the slider starts at 0 and can be moved');
-l_seuil.Layout.Row = 14; l_seuil.Layout.Column = [1 2];
-ef_seuil = uieditfield(GR, 'numeric', 'Value', 0.25, 'Limits', [0 1], ...
+l_seuil.Layout.Row = 18; l_seuil.Layout.Column = [1 3];
+ef_seuil = uieditfield(GL, 'numeric', 'Value', 0.25, 'Limits', [0 1], ...
     'Tooltip', 'slider threshold used only if no cell is proposed at the start');
-ef_seuil.Layout.Row = 14; ef_seuil.Layout.Column = 3;
-b_edit = uibutton(GR, 'Text', 'Edit a copy of the displayed file', 'ButtonPushedFcn', @(~, ~) copie_travail());
-b_edit.Layout.Row = 15; b_edit.Layout.Column = [1 4];
+ef_seuil.Layout.Row = 18; ef_seuil.Layout.Column = 4;
+b_edit = uibutton(GL, 'Text', 'Edit a copy of the displayed file', 'FontWeight', 'bold', ...
+    'ButtonPushedFcn', @(~, ~) copie_travail());
+b_edit.Layout.Row = 19; b_edit.Layout.Column = [1 4];
 
-t2 = uilabel(GR, 'Text', 'Selected cell (click on the image)', 'FontWeight', 'bold');
-t2.Layout.Row = 16; t2.Layout.Column = [1 4];
-lbl_cellule = uilabel(GR, 'Text', 'none', 'WordWrap', 'on', 'FontSize', 10, 'VerticalAlignment', 'top');
-lbl_cellule.Layout.Row = [17 18]; lbl_cellule.Layout.Column = [1 4];
-l_set = uilabel(GR, 'Text', 'Set colour in the working copy:');
-l_set.Layout.Row = 19; l_set.Layout.Column = [1 4];
+% --- centre : options et image
+% 2 déc. 2026 : barre d'options sur 3 lignes (cases coupées sinon), « Show » en cases à cocher
+GC = uigridlayout(G, [2 1]);
+GC.RowHeight = {84, '1x'}; GC.Padding = [0 0 0 0]; GC.RowSpacing = 4;
+GO = uigridlayout(GC, [3 1]);
+GO.RowHeight = {22, 22, 22}; GO.Padding = [0 0 0 0]; GO.RowSpacing = 3;
+GO1 = uigridlayout(GO, [1 8]); GO1.Padding = [0 0 0 0];
+GO1.ColumnWidth = {'fit', '1x', 'fit', '1x', 'fit', '1x', 'fit', 60};
+uilabel(GO1, 'Text', 'Colours of:');
+dd_affiche = uidropdown(GO1, 'Items', {'(outlines only)'}, 'ValueChangedFcn', @(~, ~) changer_affichage());
+uilabel(GO1, 'Text', 'Compare with:');
+dd_compare = uidropdown(GO1, 'Items', {'(none)'}, 'ValueChangedFcn', @(~, ~) changer_affichage());
+uilabel(GO1, 'Text', 'Image:');
+dd_image = uidropdown(GO1, 'Items', {'composite file'}, 'ValueChangedFcn', @(~, ~) dessiner());
+uilabel(GO1, 'Text', 'Gain');
+sp_gain = uispinner(GO1, 'Value', 1, 'Limits', [0.2 8], 'Step', 0.2, 'ValueChangedFcn', @(~, ~) dessiner());
+% 2 déc. 2026 : gain par canal (multiplié par le gain global) à côté de chaque case
+GO2 = uigridlayout(GO, [1 12]); GO2.Padding = [0 0 0 0]; GO2.ColumnSpacing = 4;
+GO2.ColumnWidth = {'fit', 55, 'fit', 55, 'fit', 55, 'fit', 55, 'fit', 'fit', 'fit', '1x'};
+gain_canal = @(nom) uispinner(GO2, 'Value', 1, 'Limits', [0.1 8], 'Step', 0.1, ...
+    'Tooltip', ['gain of the ' nom ' channel (x global gain)'], 'ValueChangedFcn', @(~, ~) dessiner());
+cb_R = uicheckbox(GO2, 'Text', 'Red', 'Value', true, 'ValueChangedFcn', @(~, ~) dessiner());
+sp_R = gain_canal('red');
+cb_V = uicheckbox(GO2, 'Text', 'Green', 'Value', true, 'ValueChangedFcn', @(~, ~) dessiner());
+sp_V = gain_canal('green');
+cb_B = uicheckbox(GO2, 'Text', 'Blue', 'Value', true, 'ValueChangedFcn', @(~, ~) dessiner());
+sp_B = gain_canal('blue');
+cb_Ca = uicheckbox(GO2, 'Text', 'GCaMP', 'Value', false, 'ValueChangedFcn', @(~, ~) dessiner());
+sp_Ca = gain_canal('GCaMP');
+cb_num = uicheckbox(GO2, 'Text', 'Numbers', 'Value', false, 'ValueChangedFcn', @(~, ~) dessiner());
+b_img = uibutton(GO2, 'Text', 'Image file...', 'ButtonPushedFcn', @(~, ~) choisir_image());
+b_fig = uibutton(GO2, 'Text', 'Triangle','ButtonPushedFcn', @(~, ~) montrer_figures(), ...
+    'Tooltip', 'Maxwell triangle and colour proportions vs reference, for the file in "Colours of"');
+GO3 = uigridlayout(GO, [1 14]); GO3.Padding = [0 0 0 0]; GO3.ColumnSpacing = 6;
+GO3.ColumnWidth = [repmat({'fit'}, 1, 11), {50, 'fit', '1x'}];
+uilabel(GO3, 'Text', 'Show:');
+cb_desac = uicheckbox(GO3, 'Text', 'disagreements only', 'Value', false, 'ValueChangedFcn', @(~, ~) dessiner());
+cb_cl = gobjects(1, 8);
+for c = 1:8   % classes montrées (toutes cochées = toutes les cellules ; aucune = pas de masques)
+    cb_cl(c) = uicheckbox(GO3, 'Text', NOMS{c}, 'Value', true, 'ValueChangedFcn', @(~, ~) dessiner());
+end
+% 2 déc. 2026 : contours en pointillés pour les cellules dont la couleur est peu fiable
+% (score_fiabilite_couleur < seuil) ; le niveau absolu du score dépend de la session
+cb_fia = uicheckbox(GO3, 'Text', 'dotted if reliability <', 'Value', false, ...
+    'Tooltip', 'MaxwellAuto colour reliability (score_fiabilite_couleur); cells without a score are unchanged', ...
+    'ValueChangedFcn', @(~, ~) dessiner());
+ef_fia = uieditfield(GO3, 'numeric', 'Value', 0.5, 'Limits', [0 1], 'ValueDisplayFormat', '%.2f', ...
+    'ValueChangedFcn', @(~, ~) dessiner());
+% 3 déc. 2026 : nombre de cellules sous le seuil (toutes, et colorées)
+lbl_nfia = uilabel(GO3, 'Text', '', 'FontWeight', 'bold', 'FontColor', [0.75 0.35 0], ...
+    'Tooltip', 'cells below the reliability threshold (dotted when the box is ticked); coloured = not none');
+ax = uiaxes(GC);
+ax.XTick = []; ax.YTick = [];
+disableDefaultInteractivity(ax);
+fig.WindowScrollWheelFcn = @(~, e) molette(e);
+fig.WindowButtonMotionFcn = @(~, ~) rien();   % pour que ax.CurrentPoint suive la souris (molette)
+
+% --- droite : cellule sélectionnée et revue, puis résumé de la session
+GR = uigridlayout(G, [11 1]);
+GR.RowHeight = {22, 210, '1x', 105, 20, 62, 62, 40, 22, 70, 150};
+GR.RowSpacing = 4; GR.Padding = [0 0 0 0];
+uilabel(GR, 'Text', 'Selected cell (click on the image)', 'FontWeight', 'bold', 'FontSize', 13);
+% 17 nov. : petit triangle de Maxwell (cellule cliquée mise en évidence)
+axT = uiaxes(GR);
+axT.XTick = []; axT.YTick = []; axT.XColor = 'none'; axT.YColor = 'none';
+disableDefaultInteractivity(axT);
+% 3 déc. 2026 : un seul texte pour la cellule (avant : sous le triangle et dans la colonne de droite)
+ta_cellule = uitextarea(GR, 'Editable', 'off', 'FontSize', 12, 'Value', {'none'});
+txt_cel = 'none'; txt_tri = '';
+% histogramme de la somme R+G+B de toutes les cellules, la cellule sélectionnée marquée (2 déc. 2026)
+axH = uiaxes(GR);
+disableDefaultInteractivity(axH);
+uilabel(GR, 'Text', 'Set colour in the working copy:');
 GB = uigridlayout(GR, [2 4]);
-GB.Layout.Row = [20 21]; GB.Layout.Column = [1 4];
 GB.Padding = [0 0 0 0]; GB.RowSpacing = 2; GB.ColumnSpacing = 2;
 for c = 1:8
-    uibutton(GB, 'Text', NOMS{c}, 'BackgroundColor', RGB_C(c, :), ...
+    uibutton(GB, 'Text', NOMS{c}, 'BackgroundColor', RGB_C(c, :), 'FontWeight', 'bold', ...
         'FontColor', ifelse(c == 3 || c == 8, [1 1 1], [0 0 0]), 'ButtonPushedFcn', @(~, ~) mettre_couleur(c));
 end
-b_undo = uibutton(GR, 'Text', 'Undo', 'ButtonPushedFcn', @(~, ~) annuler());
-b_undo.Layout.Row = 22; b_undo.Layout.Column = [3 4];
-lbl_etat = uilabel(GR, 'Text', '', 'WordWrap', 'on', 'FontSize', 9, 'VerticalAlignment', 'top');
-lbl_etat.Layout.Row = [23 24]; lbl_etat.Layout.Column = [1 4];
+% 3 déc. 2026 : cellules colorées sous le seuil de fiabilité, de la moins probable à la plus probable
+GN = uigridlayout(GR, [2 3]); GN.Padding = [0 0 0 0]; GN.ColumnSpacing = 4; GN.RowSpacing = 2;
+GN.ColumnWidth = {'1x', '1x', 70};
+b_precedente = uibutton(GN, 'Text', '< Prev doubtful', 'FontWeight', 'bold', 'BackgroundColor', [1 0.85 0.6], ...
+    'ButtonPushedFcn', @(~, ~) douteuse_suivante(-1), 'Tooltip', 'Previous coloured cell below the reliability threshold');
+b_suivante = uibutton(GN, 'Text', 'Next doubtful >', 'FontWeight', 'bold', 'BackgroundColor', [1 0.85 0.6], ...
+    'ButtonPushedFcn', @(~, ~) douteuse_suivante(1), ...
+    'Tooltip', 'Go to the next coloured cell with reliability below the threshold (lowest score first) and zoom on it');
+b_undo = uibutton(GN, 'Text', 'Undo', 'ButtonPushedFcn', @(~, ~) annuler());
+% 3 déc. 2026 : toutes les cellules sous le seuil -> « none » dans la copie de travail
+b_fia_tout = uibutton(GN, 'Text', 'All doubtful (below threshold) -> none', 'ButtonPushedFcn', @(~, ~) invalider_douteuses(), ...
+    'Tooltip', 'Working copy: set every coloured cell with reliability below the threshold to none (Undo reverts all)');
+b_fia_tout.Layout.Row = 2; b_fia_tout.Layout.Column = [1 3];
+lbl_etat = uilabel(GR, 'Text', '', 'WordWrap', 'on', 'FontSize', 12, 'VerticalAlignment', 'top');
+uilabel(GR, 'Text', 'Session', 'FontWeight', 'bold', 'FontSize', 13);
+ta_comp = uitextarea(GR, 'Editable', 'off', 'FontName', 'Consolas', 'FontSize', 11);
+axP = uiaxes(GR);       % 2 déc. 2026 : proportions des couleurs vs référence (comme figure_couleurs)
+disableDefaultInteractivity(axP);
+tri = struct('cle', '', 'D', [], 'source', '');     % coordonnées du triangle gardées en mémoire
+som = struct('cle', '', 'V', [], 'source', '');     % intensités R G B des cellules gardées en mémoire
+fia = struct('cle', '', 'score', [], 'source', ''); % score de fiabilité des couleurs (2 déc. 2026)
 
 % ---------------- démarrage ----------------
 etat_boutons();
@@ -302,8 +338,9 @@ end
         T.label = zeros(T.Ly, T.Lx, 'uint16');
         for m = 1:n
             if iscell(F.stat), st = F.stat{roi(m)}; else, st = F.stat(roi(m)); end
-            if T.masques_corriges
+            if T.masques_corriges || ~isfield(st, 'xext')
                 % contour recalculé à partir des pixels du masque corrigé
+                % (2 déc. 2026 : aussi pour suite2p 1.x, dont stat n'a plus xext)
                 xq = double(st.xpix(:)) + 1; yq = double(st.ypix(:)) + 1;
                 bwq = false(max(yq) - min(yq) + 3, max(xq) - min(xq) + 3);
                 bwq(sub2ind(size(bwq), yq - min(yq) + 2, xq - min(xq) + 2)) = true;
@@ -341,7 +378,7 @@ end
         % 17 nov. : images corrigées comme MaxwellAuto (k et b de la fuite et fond de
         % couleurs_details_Auto.mat appliqués à compositecalcium_V2.tif)
         T.canaux_auto = {};
-        fda = fullfile(T.dossier, 'couleurs_details_Auto.mat');
+        fda = fichier_details_auto(T.dossier, T.masques_corriges);
         if isfile(fda) && endsWith(T.fichier_image, 'compositecalcium_V2.tif') && numel(T.canaux) >= 4
             try
                 Z = load(fda, 'params_fuite', 'fond_image');
@@ -404,7 +441,12 @@ end
             k = find(startsWith(items, [nf ext]), 1);
             if ~isempty(k), v = items{k}; return; end
         end
-        for x = {'colorcell_GT.mat', 'colorcell_Maxwellnew.mat', 'colorcell_Maxwell.mat'}
+        % 2 déc. 2026 : masques corrigés -> couleurs calculées avec ces masques en priorité
+        prio = {'colorcell_GT.mat', 'colorcell_Maxwellnew.mat', 'colorcell_Maxwell.mat'};
+        if isfield(S, 'masques_corriges') && S.masques_corriges
+            prio = [{'colorcell_MaxwellAuto_masquescorr.mat'}, prio];
+        end
+        for x = prio
             k = find(startsWith(items, x{1}), 1);
             if ~isempty(k), v = items{k}; return; end
         end
@@ -454,6 +496,10 @@ end
         end
         details_fichiers = {'couleurs_details_V2.mat', 'couleurs_details.mat', 'couleurs_details_Auto.mat'};
         if contains(dd_affiche.Value, 'MaxwellAuto'), details_fichiers = details_fichiers([3 1 2]); end
+        % 2 déc. 2026 : couleurs des masques corrigés -> leur fichier de détails en premier
+        if contains(dd_affiche.Value, '_masquescorr')
+            details_fichiers = [{'couleurs_details_Auto_masquescorr.mat'}, details_fichiers];
+        end
         for fd = details_fichiers
             f = fullfile(S.dossier, fd{1});
             if ~isfile(f), continue; end
@@ -536,24 +582,35 @@ end
         c1 = couleurs_de(dd_affiche.Value);
         c2 = couleurs_de(dd_compare.Value);
         montrer = true(S.n, 1);
-        if strcmp(dd_masques.Value, 'disagreements only') && ~isempty(c1) && ~isempty(c2)
+        if cb_desac.Value && ~isempty(c1) && ~isempty(c2)
             montrer = c1 ~= c2;
         end
-        if startsWith(dd_masques.Value, 'only ') && ~isempty(c1)
-            % une seule couleur : rang du menu après 'no masks' = numéro de la classe (1 à 8)
-            classe_vue = find(strcmp(dd_masques.Items, dd_masques.Value)) - 3;
-            montrer = c1(:) == classe_vue;
+        vues = find([cb_cl.Value]);
+        if ~isempty(c1), montrer = montrer & ismember(c1(:), vues); end
+        douteuse = false(S.n, 1);                        % 2 déc. 2026 : score de fiabilité < seuil
+        sc = scores_fiabilite();
+        if numel(sc) == S.n
+            sous = sc(:) < ef_fia.Value;                 % NaN : pas douteuse
+            if cb_fia.Value, douteuse = sous; end
+            % 3 déc. 2026 : nombre de cellules sous le seuil, écrit à côté du seuil
+            lbl_nfia.Text = sprintf('%d cells below (%d coloured)', nnz(sous), numel(douteuses()));
+        else
+            lbl_nfia.Text = 'no score';
         end
-        if ~strcmp(dd_masques.Value, 'no masks')
+        if ~isempty(vues)
             if isempty(c1)
-                [X, Y] = joindre(S.cx, S.cy, find(montrer));
+                [X, Y] = joindre(S.cx, S.cy, find(montrer & ~douteuse));
                 plot(ax, X, Y, '-', 'Color', [1 1 1], 'LineWidth', 0.5, 'HitTest', 'off');
+                [X, Y] = joindre(S.cx, S.cy, find(montrer & douteuse));
+                plot(ax, X, Y, ':', 'Color', [1 1 1], 'LineWidth', 1, 'HitTest', 'off');
             else
                 for c = 1:8
                     m = find(c1 == c & montrer);
                     if isempty(m), continue; end
-                    [X, Y] = joindre(S.cx, S.cy, m);
+                    [X, Y] = joindre(S.cx, S.cy, m(~douteuse(m)));
                     plot(ax, X, Y, '-', 'Color', RGB_C(c, :), 'LineWidth', 1, 'HitTest', 'off');
+                    [X, Y] = joindre(S.cx, S.cy, m(douteuse(m)));
+                    plot(ax, X, Y, ':', 'Color', RGB_C(c, :), 'LineWidth', 1.2, 'HitTest', 'off');
                 end
             end
             if ~isempty(c1) && ~isempty(c2)
@@ -615,11 +672,12 @@ end
         rgb = zeros(Ly, Lx, 3);
         actifs = [cb_R.Value, cb_V.Value, cb_B.Value, cb_Ca.Value];
         cols = [1 0 0; 0 1 0; 0 0 1; 1 1 1];
+        gains = [sp_R.Value, sp_V.Value, sp_B.Value, sp_Ca.Value] * sp_gain.Value;
         for k = 1:min(4, numel(ch))
             if ~actifs(k), continue; end
             v = double(ch{k});
             bornes = [prctile(v(:), 1), prctile(v(:), 99.7)];
-            v = (v - bornes(1)) / max(bornes(2) - bornes(1), eps) * sp_gain.Value;
+            v = (v - bornes(1)) / max(bornes(2) - bornes(1), eps) * gains(k);
             v = min(max(v, 0), 1);
             rgb = rgb + v .* reshape(cols(k, :), 1, 1, 3);
         end
@@ -669,6 +727,35 @@ end
         end
         if isempty(L), L = {'Choose a colour file to show (and one to compare with).'}; end
         ta_comp.Value = L;
+        dessiner_proportions(c1);
+    end
+
+    function dessiner_proportions(c)
+        % % de chaque couleur (classes 1-6) vs référence (médiane, min-max ; figure_couleurs.m)
+        REF_MED = [34.0, 5.5, 5.0, 19.5, 27.5, 10.0];
+        REF_MIN = [29.3, 3.2, 1.1, 12.7, 19.6, 5.3];
+        REF_MAX = [38.0, 13.4, 8.3, 24.2, 37.2, 16.2];
+        cla(axP);
+        if isempty(c), title(axP, 'Colour proportions: no colour file', 'FontSize', 10); return; end
+        n6 = arrayfun(@(k) sum(c == k), 1:6); N = sum(n6);
+        if N == 0, title(axP, 'No coloured cell', 'FontSize', 10); return; end
+        pct = 100 * n6 / N;
+        hold(axP, 'on');
+        b = bar(axP, 1:6, [pct(:), REF_MED(:)], 'grouped', 'HitTest', 'off');
+        b(1).FaceColor = 'flat'; b(1).CData = RGB_C(1:6, :); b(1).EdgeColor = 'k';
+        b(2).FaceColor = 'flat'; b(2).CData = RGB_C(1:6, :); b(2).EdgeColor = 'k'; b(2).FaceAlpha = 0.3;
+        errorbar(axP, b(2).XEndPoints, REF_MED, REF_MED - REF_MIN, REF_MAX - REF_MED, 'k', ...
+            'LineStyle', 'none', 'CapSize', 4, 'HitTest', 'off');
+        hors = pct < REF_MIN | pct > REF_MAX;
+        for k = find(hors)
+            text(axP, b(1).XEndPoints(k), pct(k) + 1, '*', 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
+        end
+        hold(axP, 'off');
+        axP.XTick = 1:6; axP.XTickLabel = NOMS(1:6); axP.FontSize = 10; xlim(axP, [0.5 6.5]);
+        ylim(axP, [0, max([pct, REF_MAX]) * 1.15 + 2]);
+        ylabel(axP, '% coloured');
+        title(axP, sprintf('N = %d coloured ; light = reference (* outside its range)', N), ...
+            'FontSize', 10, 'FontWeight', 'normal');
     end
 
     function t = composition(c)
@@ -733,7 +820,7 @@ end
             if isfield(pf, 'k_final'), k = pf.k_final; b = pf.b_final; else, k = pf.k; b = pf.b; end
             fo = S.P.fond_image;
         else
-            f = fullfile(S.dossier, 'couleurs_details_Auto.mat');
+            f = fichier_details_auto(S.dossier, S.masques_corriges);
             if ~isfile(f), return; end
             if ~isfield(tri, 'valeurs') || ~strcmp(tri.valeurs_cle, S.nom)
                 Z = load(f, 'roi_red', 'roi_green', 'roi_blue', 'roi_ca', 'params_fuite', 'fond_image');
@@ -760,6 +847,7 @@ end
     function dessiner_triangle()
         % petit triangle de Maxwell : toutes les cellules (couleur du fichier « Colours of »),
         % la cellule sélectionnée entourée (17 nov.)
+        dessiner_histo();
         cla(axT); hold(axT, 'on');
         h = sqrt(3) / 2;
         plot(axT, [0 1 0.5 0], [0 0 h 0], 'k-', 'LineWidth', 1);
@@ -767,7 +855,7 @@ end
         text(axT, -0.07, -0.03, 'G', 'Color', [0 0.6 0], 'FontWeight', 'bold');
         text(axT, 0.47, h + 0.05, 'B', 'Color', [0 0 0.8], 'FontWeight', 'bold');
         axis(axT, 'equal'); axT.XLim = [-0.1 1.1]; axT.YLim = [-0.08 h + 0.1];
-        lbl_tri.Text = '';
+        txt_tri = ''; maj_texte_cellule();
         if ~isfield(S, 'n'), hold(axT, 'off'); return; end
         cle = sprintf('%s|%s|%d|%s', S.nom, dd_affiche.Value, isfield(S.P, 'Donnees_Clustering'), dd_image.Value);
         if ~strcmp(cle, tri.cle)
@@ -780,7 +868,7 @@ end
         end
         D = tri.D;
         if isempty(D) || size(D, 1) ~= S.n
-            lbl_tri.Text = 'No triangle data for this session.';
+            txt_tri = 'No triangle data for this session.'; maj_texte_cellule();
             hold(axT, 'off'); return
         end
         c = couleurs_de(dd_affiche.Value);
@@ -813,8 +901,117 @@ end
                 txt = sprintf('Cell %d: r %.2f  g %.2f  b %.2f (%s)\n%s', m, r, g, b, nom_c(c(m)), txt);
             end
         end
-        lbl_tri.Text = txt;
+        % 3 déc. 2026 : somme R+G+B et fiabilité seulement dans afficher_cellule (plus de doublon)
+        txt_tri = txt; maj_texte_cellule();
         hold(axT, 'off');
+    end
+
+    function [V, source] = intensites()
+        % intensités R G B brutes de chaque cellule (n x 3), dans l'ordre :
+        %   1. valeurs des ROI de l'étape 3 faite dans cette session ;
+        %   2. fichier de détails du dossier (roi_red, roi_green, roi_blue) ;
+        %   3. sinon : moyenne de chaque ROI sur l'image affichée (menu « Image: »).
+        V = []; source = 'none';
+        if ~isfield(S, 'n'), return; end
+        cle = sprintf('%s|%s|%d', S.nom, dd_image.Value, isfield(S.P, 'roi_red'));
+        if strcmp(cle, som.cle), V = som.V; source = som.source; return; end
+        try
+            if isfield(S.P, 'roi_red') && numel(S.P.roi_red) == S.n
+                V = [S.P.roi_red(:), S.P.roi_green(:), S.P.roi_blue(:)]; source = 'raw ROI values, step 3';
+            else
+                fds = {'couleurs_details_Auto.mat', 'couleurs_details_V2.mat', 'couleurs_details.mat'};
+                % masques corrigés : valeurs extraites avec ces masques en priorité
+                if isfield(S, 'masques_corriges') && S.masques_corriges
+                    fds = [{'couleurs_details_Auto_masquescorr.mat'}, fds];
+                end
+                for fd = fds
+                    f = fullfile(S.dossier, fd{1});
+                    if ~isfile(f) || ~all(ismember({'roi_red', 'roi_green', 'roi_blue'}, who('-file', f))), continue; end
+                    X = load(f, 'roi_red', 'roi_green', 'roi_blue');
+                    if numel(X.roi_red) == S.n
+                        V = [X.roi_red(:), X.roi_green(:), X.roi_blue(:)]; source = ['raw ROI values, ' fd{1}];
+                        break
+                    end
+                end
+                if isempty(V)
+                    switch dd_image.Value
+                        case 'aligned (step 2)', ch = {S.P.aligned_red, S.P.aligned_green, S.P.aligned_blue};
+                        case 'corrected (step 5)'
+                            ch = {S.P.aligned_red_corrected, S.P.aligned_green_corrected, S.P.aligned_blue_corrected};
+                        otherwise, ch = S.canaux;
+                    end
+                    if numel(ch) >= 3 && isequal(size(ch{1}), [S.Ly S.Lx])
+                        dedans = S.label > 0; lab = double(S.label(dedans));
+                        nb = accumarray(lab, 1, [S.n 1]); V = zeros(S.n, 3);
+                        for k = 1:3
+                            v = double(ch{k}); V(:, k) = accumarray(lab, v(dedans), [S.n 1]) ./ max(nb, 1);
+                        end
+                        V(nb == 0, :) = NaN; source = ['ROI means on ' dd_image.Value];
+                    end
+                end
+            end
+        catch
+            V = []; source = 'none';
+        end
+        som.cle = cle; som.V = V; som.source = source;
+    end
+
+    function [sc, source] = scores_fiabilite()
+        % 2 déc. 2026 : score de fiabilité MaxwellAuto (score_fiabilite_couleur) de chaque cellule,
+        % depuis les étapes faites dans cette session (étape 7) ou le fichier de détails MaxwellAuto
+        sc = []; source = 'none';
+        if ~isfield(S, 'n'), return; end
+        champs = {'marge', 'classe_triangle', 'colorcell', 'info_maxwell'};
+        cle = sprintf('%s|%d', S.nom, all(isfield(S.P, champs(1:2))));
+        if strcmp(cle, fia.cle), sc = fia.score; source = fia.source; return; end
+        try
+            if all(isfield(S.P, champs([1 2 4]))) && isfield(S.P.info_maxwell, 'somme') && numel(S.P.marge) == S.n
+                sc = score_fiabilite_couleur(S.P); source = 'step 7';
+            else
+                mc = isfield(S, 'masques_corriges') && S.masques_corriges;
+                f = fichier_details_auto(S.dossier, mc);
+                if isfile(f) && all(ismember(champs([1 2 4]), who('-file', f)))
+                    X = load(f, 'marge');
+                    if numel(X.marge) == S.n
+                        sc = score_fiabilite_couleur(f);
+                        [~, nf] = fileparts(f); source = [nf '.mat'];
+                    end
+                end
+            end
+        catch
+            sc = []; source = 'none';
+        end
+        fia.cle = cle; fia.score = sc; fia.source = source;
+    end
+
+    function t = texte_fiabilite(m)
+        [sc, src] = scores_fiabilite();
+        if isempty(sc)
+            t = 'Colour reliability: not available (no MaxwellAuto details)';
+        elseif isnan(sc(m))
+            t = 'Colour reliability: none (not coloured by the triangle)';
+        else
+            v = sc(~isnan(sc));
+            t = sprintf('Colour reliability %.2f (rank: percentile %.0f of %d coloured cells; %s)', ...
+                sc(m), 100 * mean(v < sc(m)), numel(v), src);
+        end
+    end
+
+    function dessiner_histo()
+        cla(axH);
+        [V, src] = intensites();
+        if isempty(V), title(axH, 'Sum R+G+B: no values', 'FontSize', 10); return; end
+        s = sum(V, 2);
+        histogram(axH, s(~isnan(s)), 40, 'FaceColor', [0.6 0.6 0.6], 'EdgeColor', 'none', 'HitTest', 'off');
+        axH.FontSize = 10; axH.YTick = [];
+        xlabel(axH, 'sum R+G+B, all cells', 'FontSize', 10);
+        if selection >= 1 && selection <= S.n && ~isnan(s(selection))
+            xline(axH, s(selection), 'r-', 'LineWidth', 2, 'HitTest', 'off');
+            title(axH, sprintf('Cell %d: %.3g (percentile %.0f)', selection, s(selection), ...
+                100 * mean(s < s(selection))), 'FontSize', 10);
+        else
+            title(axH, sprintf('Sum R+G+B, %d cells', sum(~isnan(s))), 'FontSize', 10);
+        end
     end
 
     function molette(e)
@@ -853,7 +1050,7 @@ end
 
     function afficher_cellule()
         if ~isfield(S, 'n') || selection < 1
-            lbl_cellule.Text = 'none';
+            txt_cel = 'none'; maj_texte_cellule();
             return
         end
         m = selection;
@@ -874,10 +1071,24 @@ end
             L{end+1} = sprintf('  proportions r g b : %.2f  %.2f  %.2f ; margin %.3f', S.P.r(m), S.P.g(m), ...
                 S.P.b(m), S.P.marge(m));
         end
+        [V, src] = intensites();
+        if ~isempty(V)
+            s = sum(V, 2);
+            L{end+1} = sprintf('  sum R+G+B : %.3g (percentile %.0f of %d cells ; %s)', s(m), ...
+                100 * mean(s < s(m)), sum(~isnan(s)), src);
+        end
         if isfield(S.P, 'id_low_intensity') && numel(S.P.id_low_intensity) >= m && S.P.id_low_intensity(m)
             L{end+1} = '  below the low-intensity threshold';
         end
-        lbl_cellule.Text = strjoin(L, newline);
+        L{end+1} = ['  ' texte_fiabilite(m)];
+        txt_cel = strjoin(L, newline); maj_texte_cellule();
+    end
+
+    function maj_texte_cellule()
+        % 3 déc. 2026 : un seul texte pour la cellule sélectionnée (cellule, puis position dans le triangle)
+        t = txt_cel;
+        if ~isempty(txt_tri), t = sprintf('%s\n\n%s', t, txt_tri); end
+        ta_cellule.Value = strsplit(t, newline);
     end
 
     function copie_travail()
@@ -917,9 +1128,74 @@ end
     function annuler()
         if isempty(historique), return; end
         h = historique{end}; historique(end) = [];
-        S.travail(h(1)) = h(2);
-        selection = h(1);
+        S.travail(h(:, 1)) = h(:, 2);                   % 3 déc. 2026 : plusieurs cellules d'un coup
+        selection = h(1, 1);
         changer_affichage();
+    end
+
+    function [ordre, sc] = douteuses()
+        % 3 déc. 2026 : cellules colorées (copie de travail, sinon fichier affiché) dont le score
+        % de fiabilité est sous le seuil, de la moins probable à la plus probable
+        ordre = []; sc = scores_fiabilite();
+        if ~isfield(S, 'n') || numel(sc) ~= S.n, return; end
+        if ~isempty(S.travail), c = S.travail(:); else, c = couleurs_de(dd_affiche.Value); c = c(:); end
+        if numel(c) ~= S.n, return; end
+        m = find(sc(:) < ef_fia.Value & ismember(c, 1:7));
+        [~, o] = sortrows([sc(m), m]); ordre = m(o);
+    end
+
+    function douteuse_suivante(sens)
+        % sens = +1 : suivante (moins probable d'abord) ; -1 : précédente (3 déc. 2026)
+        if nargin < 1, sens = 1; end
+        [ordre, sc] = douteuses();
+        if isempty(ordre)
+            if isempty(sc), t = 'No reliability score for this session.';
+            else, t = sprintf('No coloured cell below %.2f.', ef_fia.Value); end
+            lbl_etat.Text = t; return
+        end
+        p = find(ordre == selection, 1);
+        if isempty(p)          % cellule hors liste (ex. passée en none) : la première ou la dernière
+            q = ifelse(sens > 0, 1, numel(ordre));
+        else
+            q = mod(p - 1 + sens, numel(ordre)) + 1;
+        end
+        p = q - 1;
+        selection = ordre(q);
+        if ~cb_fia.Value, cb_fia.Value = true; end
+        cx = S.centre(selection, 1); cy = S.centre(selection, 2); w = 40;
+        xl = [cx - w, cx + w]; yl = [cy - w, cy + w];
+        Lx = double(S.Lx); Ly = double(S.Ly);
+        xl = xl - min(0, xl(1) - 0.5) - max(0, xl(2) - Lx - 0.5);   % rester dans l'image
+        yl = yl - min(0, yl(1) - 0.5) - max(0, yl(2) - Ly - 0.5);
+        dessiner();                                       % (dessiner relit le zoom actuel : on l'impose après)
+        ax.XLim = xl; ax.YLim = yl; vue.xlim = xl; vue.ylim = yl;
+        afficher_cellule();
+        dessiner_triangle();
+        lbl_etat.Text = sprintf('Doubtful cell %d of %d (cell %d, reliability %.2f).', p + 1, numel(ordre), ...
+            selection, sc(selection));
+    end
+
+    function invalider_douteuses()
+        if ~isfield(S, 'n'), return; end
+        if isempty(S.travail)
+            uialert(fig, 'Make a working copy first ("Edit a copy of the displayed file").', 'Working copy');
+            return
+        end
+        [ordre, sc] = douteuses();
+        if isempty(sc), uialert(fig, 'No reliability score for this session.', 'Reliability'); return; end
+        if isempty(ordre), uialert(fig, sprintf('No coloured cell below %.2f.', ef_fia.Value), 'Reliability'); return; end
+        r = uiconfirm(fig, sprintf(['Set %d coloured cells with reliability < %.2f to none in the working copy ' ...
+            '(%d coloured cells left)? Undo reverts them all.'], numel(ordre), ef_fia.Value, ...
+            nnz(ismember(S.travail, 1:7)) - numel(ordre)), 'Reliability', 'Options', {'Set to none', 'Cancel'}, ...
+            'DefaultOption', 2);
+        if strcmp(r, 'Cancel'), return; end
+        historique{end+1} = [ordre(:), S.travail(ordre(:))];
+        S.travail(ordre) = 8;
+        S.modifie = true;
+        changer_affichage();
+        etat_boutons();
+        lbl_etat.Text = sprintf('%s\n%d cells set to none (reliability < %.2f), not saved.', lbl_etat.Text, ...
+            numel(ordre), ef_fia.Value);
     end
 
 
@@ -1047,19 +1323,27 @@ end
         end
         % 17 nov. : enregistrement dans colorcell_MaxwellAuto.mat (fichier lu par le pipeline via la
         % colonne fichier_colorcell de la table) ; l'ancien et ses détails sont gardés avec la date
-        f = fullfile(pathload, 'colorcell_MaxwellAuto.mat');
-        fd = fullfile(pathload, 'couleurs_details_Auto.mat');
+        % 2 déc. 2026 : on écrit dans le fichier que lit la table (colonne fichier_colorcell),
+        % par ex. colorcell_MaxwellAuto_masquescorr.mat, pour que la correction serve à l'analyse
+        nom_f = 'colorcell_MaxwellAuto.mat';
+        if ~isempty(S.force) && startsWith(lower(fileparts(S.force)), lower(regexprep(char(pathload), '[\\/]+$', '')))
+            [~, nf, ext] = fileparts(S.force);
+            if startsWith(nf, 'colorcell_MaxwellAuto'), nom_f = [nf ext]; end
+        end
+        [~, base] = fileparts(nom_f);
+        f = fullfile(pathload, nom_f);
+        fd = fullfile(pathload, [strrep(base, 'colorcell_MaxwellAuto', 'couleurs_details_Auto') '.mat']);
         date_f = datestr(now, 'yyyy_mm_dd_HHMMSS');
         details_avant = struct();
         if isfile(fd), details_avant = load(fd); end
         if isfile(f)
-            r = uiconfirm(fig, sprintf(['colorcell_MaxwellAuto.mat already exists in this folder. It will be ' ...
-                'renamed colorcell_MaxwellAuto_<date>.mat and replaced. Continue?']), 'Save', ...
+            r = uiconfirm(fig, sprintf(['%s (file read by the analysis) already exists in this folder. ' ...
+                'It will be renamed %s_<date>.mat and replaced. Continue?'], nom_f, base), 'Save', ...
                 'Options', {'Save', 'Cancel'}, 'DefaultOption', 2);
             if strcmp(r, 'Cancel'), error('Saving cancelled.'); end
-            movefile(f, fullfile(pathload, ['colorcell_MaxwellAuto_' date_f '.mat']));
+            movefile(f, fullfile(pathload, [base '_' date_f '.mat']));
         end
-        if isfile(fd), movefile(fd, fullfile(pathload, ['couleurs_details_Auto_' date_f '.mat'])); end
+        if isfile(fd), [~, bd] = fileparts(fd); movefile(fd, fullfile(pathload, [bd '_' date_f '.mat'])); end
         colorcell = S.travail(:); %#ok<NASGU>
         save(f, 'colorcell');
         % détails : tout ce qui a servi ; si les étapes n'ont pas été refaites (simple correction
@@ -1177,7 +1461,7 @@ function f = trouver_composite_local(dossier)
 % « composite », dans le dossier puis son parent (comme trouver_composite)
 f = '';
 d = regexprep(char(dossier), '[\\/]+$', '');
-for niveau = 1:2
+for niveau = 1:3   % 2 déc. 2026 : 3 niveaux (suite2p refait : <session>\suite2p_xxx\plane0)
     % compositecalcium_V2.tif d'abord : recalage actuel sur le GCaMP (refaire_images_recalees, 17 nov.) ;
     % l'ancien compositecalcium.tif vient du recalage de 2023-2025
     for motif = {'compositecalcium_V2.tif', 'compositecalcium.tif', 'compositecalcium.tiff', '*omposite*.tif', '*omposite*.tiff'}
@@ -1210,6 +1494,13 @@ end
 
 function t = onoff(vrai)
 if vrai, t = 'on'; else, t = 'off'; end
+end
+
+
+function f = fichier_details_auto(dossier, masques_corriges)
+% détails MaxwellAuto : version des masques corrigés si elle existe (2 déc. 2026)
+f = fullfile(dossier, 'couleurs_details_Auto_masquescorr.mat');
+if ~(masques_corriges && isfile(f)), f = fullfile(dossier, 'couleurs_details_Auto.mat'); end
 end
 
 
