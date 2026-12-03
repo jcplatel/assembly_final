@@ -49,7 +49,21 @@ if motion_correction && ~isfile(strcat(path, 'Fall.mat'))
     motion_correction = false;
 end
 if motion_correction
-    [Tr1b, bad_frames] = motion_correction_substraction2(Tr1b, path, speed, ancien);
+    % 3 déc. 2026 : opts.badframes_regle (facultatif) = 'mad' (sigma robuste,
+    % seuil -opts.badframes_k sigma, défaut 4) ; absent = 'rms' comme avant
+    regle_bf = ancien; k_bf = [];
+    if ~ancien && isfield(opts, 'badframes_regle') && ~isempty(opts.badframes_regle)
+        regle_bf = opts.badframes_regle;
+        % k ne s'applique qu'à 'mad' ('rms' garde -3, comme avant)
+        if strcmp(regle_bf, 'mad') && isfield(opts, 'badframes_k'), k_bf = opts.badframes_k; end
+    end
+    % opts.badframes_fusion_s (facultatif, 3 déc.) : trous de moins de x s entre
+    % deux plages de bad frames marqués aussi ; absent = 0 (comme avant)
+    fusion_bf = 0;
+    if ~ancien && isfield(opts, 'badframes_fusion_s') && ~isempty(opts.badframes_fusion_s)
+        fusion_bf = round(opts.badframes_fusion_s * sampling_rate);
+    end
+    [Tr1b, bad_frames] = motion_correction_substraction2(Tr1b, path, speed, regle_bf, k_bf, fusion_bf);
     save(strcat(path, 'badframes.mat'), "bad_frames")
 else
     bad_frames = false(1, Nz);

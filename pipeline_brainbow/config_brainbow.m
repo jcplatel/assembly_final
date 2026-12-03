@@ -87,7 +87,10 @@ config.pre = struct( ...
     'sce_decalage_fdr_s',    Inf, ...   % 'fdr' : décalage max du hasard (s) ; Inf = circulaire (réglage 1 ; avant : 1)
     'SG_window',             7, ...
     'motion_correction',     true, ...
-    'remplissage_badframes', 'lineaire_bruit', ... % 1 déc. : rampe (médiane des bords) + bruit blanc local ; 'lineaire' = avant
+    'badframes_regle',       'mad', ... % 3 déc. : chute de corrXY < -k sigma robuste (MAD) ; 'rms' = avant
+    'badframes_k',           4, ...     % règle 'mad' seulement
+    'badframes_fusion_s',    1, ...     % 3 déc. : trous < 1 s entre deux plages de bad frames marqués aussi
+    'remplissage_badframes', 'lineaire', ... % 3 déc. (utilisateur) : interpolation linéaire ; 'lineaire_bruit' = rampe + bruit blanc (1 déc., abandonné)
     'colorsubstraction',     false, ...
     'retirer_hyperactives',  true, ...  % true : raster des cellules hyperactives mis à zéro (réglage 1 ; avant : false)
     'retirer_doublons',      true, ...  % même cellule comptée deux fois (traces au repos r > doublons_r_min et
@@ -317,6 +320,8 @@ switch config.reglage
         config.pre.sce_n_cells_threshold = 14;
         config.pre.pretraitement_ancien  = true;    % bad frames, repos et bruit comme preprocessing_6
         config.pre.remplissage_badframes = 'lineaire';
+        config.pre.badframes_regle       = 'rms';
+        config.pre.badframes_fusion_s    = 0;
         config.pre.retirer_doublons      = false;   % comme l'ancien pipeline
         config.pre.retirer_tailles       = false;
         config.asm.kmean_iter            = 200;     % données, avec phase en ligne
