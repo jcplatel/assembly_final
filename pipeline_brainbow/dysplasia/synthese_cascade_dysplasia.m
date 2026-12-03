@@ -39,7 +39,7 @@ for c = 1:nc
             y = R.(champs{c, 1})(m);
             scatter(ax, x0 + 0.05 * randn(sum(m), 1), y, 18, coul(g, :), 'filled', 'MarkerFaceAlpha', 0.35);
             an = unique(R.animal(m)); ya = zeros(numel(an), 1);
-            for k = 1:numel(an), ya(k) = mean(y(R.animal(m) == an(k))); end
+            for k = 1:numel(an), ya(k) = mean(y(R.animal(m) == an(k)), 'omitnan'); end
             scatter(ax, x0 + zeros(size(ya)), ya, 70, coul(g, :), 'filled', 'MarkerEdgeColor', 'k');
             if ~isempty(ya), plot(ax, x0 + [-0.12 0.12], median(ya) * [1 1], 'k-', 'LineWidth', 2); end
             lignes(end + 1, :) = {champs{c, 1}, cible(b), char(grp(g)), sum(m), numel(an), median(ya)}; %#ok<AGROW>
@@ -53,7 +53,7 @@ for c = 1:nc
             yy = cell(1, 2);
             for g = 1:2
                 m = R.bin == b & R.groupe == grp(g); an = unique(R.animal(m)); y = R.(champs{c, 1})(m);
-                yy{g} = arrayfun(@(a) mean(y(R.animal(m) == a)), an);
+                yy{g} = arrayfun(@(a) mean(y(R.animal(m) == a), 'omitnan'), an);
             end
             p = ranksum(yy{1}, yy{2});
             title(ax, sprintf('Mann-Whitney (animals) p = %.2g', p), 'FontWeight', 'normal', 'FontSize', 10);

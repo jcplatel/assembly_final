@@ -3,7 +3,11 @@ Bruker (1 fichier ome.tif par cycle, 2 pages = plane0 / plane1), avec recalage
 en 2 passes, puis détection sparsery 12 px, seuil 0,5, denoise, max_ROIs 10000.
 3 déc. 2026, demandé par l'utilisateur (cellules de bord qui sortent du champ).
 
-    python suite2p_brut_12px.py <dossier_TSeries_local> <dossier_sortie>
+    python suite2p_brut_12px.py <dossier_TSeries_local> <session_plane0> <session_plane1>
+
+Sorties : <session_plane0>\\suite2p_20261203_brut_12px\\plane0 et
+<session_plane1>\\suite2p_20261203_brut_12px\\plane0 (le plan 1 calculé est
+déplacé dans le dossier de session du plane1).
 
 Correctif : en recalage 2 passes, suite2p ne calcule la zone sûre (yrange /
 xrange) qu'à partir des décalages de la 2e passe (quasi nuls) et garde donc
@@ -16,10 +20,11 @@ import numpy as np
 from suite2p import run_s2p, default_settings, default_db
 from suite2p.registration import register
 
-brut, sortie = sys.argv[1], sys.argv[2]
+brut, sortie, sortie_p1 = sys.argv[1], sys.argv[2], sys.argv[3]
 dossier = 'suite2p_20261203_brut_12px'
-if os.path.exists(os.path.join(sortie, dossier)):
-    sys.exit(f'{os.path.join(sortie, dossier)} existe déjà : rien fait')
+for x in (sortie, sortie_p1):
+    if os.path.exists(os.path.join(x, dossier)):
+        sys.exit(f'{os.path.join(x, dossier)} existe déjà : rien fait')
 tmp = os.path.join(r'D:\claude\brainbow project\suite2p_tmp', os.path.basename(os.path.normpath(sortie)))
 
 # zone sûre = la plus étroite des passes de recalage (réinitialisée à chaque plan)
@@ -69,6 +74,7 @@ e['min_neuropil_pixels'] = 350
 e['allow_overlap'] = True
 s['io']['save_mat'] = True
 s['io']['delete_bin'] = True
+s['io']['combined'] = False
 
 db = default_db()
 db['data_path'] = [brut]
@@ -83,4 +89,8 @@ print('réglages :', {k: s['registration'][k] for k in ['nonrigid', 'two_step_re
 
 run_s2p(db=db, settings=s)
 shutil.rmtree(tmp, ignore_errors=True)
-print('FINI', os.path.join(sortie, dossier))
+src = os.path.join(sortie, dossier, 'plane1')
+dst = os.path.join(sortie_p1, dossier, 'plane0')
+os.makedirs(os.path.dirname(dst))
+shutil.move(src, dst)
+print('FINI', os.path.join(sortie, dossier), '|', dst)

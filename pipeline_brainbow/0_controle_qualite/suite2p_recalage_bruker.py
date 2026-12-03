@@ -6,17 +6,21 @@ recalé en amont, a fait garder à l'ancien suite2p des cellules de bord qui
 sortent du champ quand le tissu bouge ; le recalage de suite2p mesure les
 décalages et rogne le champ en conséquence).
 
-    python suite2p_recalage_bruker.py <dossier_TSeries> <dossier_sortie> [nplanes] [fs]
+    python suite2p_recalage_bruker.py <dossier_TSeries> <dossier_sortie> [nplanes] [fs] [--recalage-seul]
 
 Écrit <dossier_sortie>\\plane0, plane1, ... (le dossier ne doit pas exister).
-Le binaire temporaire va sur D: puis est effacé.
+Le film recalé est TOUJOURS gardé en .tif (<sortie>\\planeK\\reg_tif, demandé
+par l'utilisateur le 3 déc. 2026, ouvrable dans Fiji) ; le binaire temporaire
+va sur D: puis est effacé. --recalage-seul : pas de détection ni d'extraction.
 """
 import os, sys, shutil
 from suite2p import run_s2p, default_settings, default_db
 
-film, sortie = sys.argv[1], sys.argv[2]
-nplanes = int(sys.argv[3]) if len(sys.argv) > 3 else 2
-fs = float(sys.argv[4]) if len(sys.argv) > 4 else 10.26
+recal_seul = '--recalage-seul' in sys.argv
+args = [a for a in sys.argv[1:] if a != '--recalage-seul']
+film, sortie = args[0], args[1]
+nplanes = int(args[2]) if len(args) > 2 else 2
+fs = float(args[3]) if len(args) > 3 else 10.26
 if os.path.exists(sortie):
     sys.exit(f'{sortie} existe déjà : rien fait')
 tmp = os.path.join(r'D:\claude\brainbow project\suite2p_tmp', 'bin_' + os.path.basename(os.path.normpath(sortie)))
@@ -32,6 +36,10 @@ r = s['registration']
 r['nonrigid'] = True
 r['maxregshift'] = 0.1
 r['two_step_registration'] = False
+r['reg_tif'] = True                  # garder le film recalé
+if recal_seul:
+    s['run']['do_detection'] = False
+    s['run']['do_deconvolution'] = False
 d = s['detection']
 d['algorithm'] = 'sparsery'
 d['denoise'] = False
@@ -49,7 +57,7 @@ e['neuropil_coefficient'] = 0.7
 e['inner_neuropil_radius'] = 2
 e['min_neuropil_pixels'] = 350
 e['allow_overlap'] = True
-s['io']['save_mat'] = True
+s['io']['save_mat'] = not recal_seul   # sans détection, save_mat plante (stat = None)
 s['io']['delete_bin'] = True
 print('recalage non rigide, maxregshift 0,1 | nplanes', nplanes, '| fs', fs, flush=True)
 

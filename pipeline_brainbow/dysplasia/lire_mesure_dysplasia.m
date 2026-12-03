@@ -20,6 +20,9 @@ switch mesure
     case 'bruit', nom = 'Noise'; unite = 'noise';
     case 'corr_dff', nom = 'Pairwise Pearson correlation (dF/F0)'; unite = 'median r per cell';
     case 'corr_cascade', nom = 'Pairwise Pearson correlation (CASCADE spikes, 0.5 s bins)'; unite = 'median r per cell';
+    case 'sce_min', nom = 'SCE rate (FDR 0.2, no cell cap)'; unite = 'SCE / min (session)';
+    case 'sce_taille', nom = 'SCE size'; unite = '% of cells recruited per SCE';
+    case 'fen_taux', nom = 'Population rate in 10 s windows'; unite = 'events / min / cell per window';
     otherwise, nom = strrep(mesure, '_', ' '); unite = nom;
 end
 end

@@ -32,7 +32,8 @@ for s = 1:n
     catch
         v = [];
     end
-    if numel(v) >= 3, S.y(s) = median(v); q = prctile(v, [25 75]); S.q1(s) = q(1); S.q3(s) = q(2); S.n_cell(s) = numel(v); end
+    if numel(v) >= 3, S.y(s) = median(v); q = prctile(v, [25 75]); S.q1(s) = q(1); S.q3(s) = q(2); S.n_cell(s) = numel(v);
+    elseif isscalar(v) && strcmp(mesure, 'sce_min'), S.y(s) = v; S.n_cell(s) = 1; end   % mesure par session
 end
 S = S(isfinite(S.y), :); n = height(S);
 [~, nom, unite] = lire_mesure_dysplasia('', mesure);
